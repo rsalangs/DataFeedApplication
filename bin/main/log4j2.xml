@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Configuration status="WARN"
+ monitorInterval="30">
+
+    <Properties>
+
+        <!-- Log Location -->
+        <Property name="LOG_DIR">${sys:logging.file.path:-logs}</Property>
+
+        <!-- Active Log File -->
+        <Property name="LOG_FILE_NAME">${sys:logging.file.name:-application.log}</Property>
+
+        <!-- Rolled Log Files -->
+<!--        <Property name="LOG_FILE_PATTERN">-->
+<!--            ${sys:logging.file.pattern:-application-%d{yyyy-MM-dd}-%i.log.gz}-->
+<!--        </Property>-->
+
+        <!-- Cleanup Rules -->
+        <Property name="LOG_DELETE_GLOB">
+            ${sys:logging.file.delete.glob:-application-*.log*}
+        </Property>
+
+        <!-- Retention Settings -->
+        <Property name="LOG_MAX_SIZE">
+            ${sys:logging.file.max.size:-25 MB}
+        </Property>
+
+        <Property name="LOG_MAX_COUNT">
+            ${sys:logging.file.max.count:-50}
+        </Property>
+
+        <Property name="LOG_MAX_AGE">
+            ${sys:logging.file.max.age:-P30D}
+        </Property>
+
+        <!-- Log Pattern -->
+        <Property name="LOG_PATTERN">
+            %d{yyyy-MM-dd HH:mm:ss} [%t] %-5level %logger{36} - %msg%n%throwable
+        </Property>
+
+    </Properties>
+
+    <Appenders>
+
+        <!-- Console Logging -->
+        <Console name="Console" target="SYSTEM_OUT">
+            <PatternLayout pattern="${LOG_PATTERN}"/>
+        </Console>
+
+        <!-- Rolling File Logging -->
+        <RollingFile
+                name="File"
+                fileName="${LOG_DIR}/${LOG_FILE_NAME}"
+                filePattern="${LOG_DIR}/application-%d{yyyy-MM-dd}-%03i.log.gz">
+
+            <PatternLayout pattern="${LOG_PATTERN}"/>
+
+            <Policies>
+                <TimeBasedTriggeringPolicy interval="1" modulate="true"/>
+                <SizeBasedTriggeringPolicy size="${LOG_MAX_SIZE}"/>
+            </Policies>
+
+            <DefaultRolloverStrategy max="${LOG_MAX_COUNT}">
+                <Delete basePath="${LOG_DIR}" maxDepth="1">
+                    <IfFileName glob="application-*.log*"/>
+                    <IfLastModified age="${LOG_MAX_AGE}"/>
+                </Delete>
+            </DefaultRolloverStrategy>
+
+        </RollingFile>
+
+    </Appenders>
+
+    <Loggers>
+
+        <!-- Your Application -->
+        <Logger name="com.seagate.fis">
+                <!-- level="info" -->
+                level="${sys:APP_LOG_LEVEL:-info}"
+                additivity="false">
+            <AppenderRef ref="Console"/>
+            <AppenderRef ref="File"/>
+        </Logger>
+
+        <!-- Kafka -->
+        <Logger name="org.apache.kafka"
+                level="warn"
+                additivity="false">
+            <AppenderRef ref="Console"/>
+            <AppenderRef ref="File"/>
+        </Logger>
+
+        <!-- Kafka Clients -->
+        <Logger name="org.apache.kafka.clients"
+                level="warn"
+                additivity="false">
+            <AppenderRef ref="Console"/>
+            <AppenderRef ref="File"/>
+        </Logger>
+
+        <!-- Root Logger -->
+        <Root level="info">
+            <AppenderRef ref="Console"/>
+            <AppenderRef ref="File"/>
+        </Root>
+
+    </Loggers>
+
+</Configuration>

@@ -1,0 +1,144 @@
+{
+  "type": "record",
+  "name": "ParametricZipChunk",
+  "namespace": "com.example.dfa",
+  "fields": [
+    {
+      "name": "SERIAL_NUM",
+      "type": "string"
+    },
+    {
+      "name": "TRANS_SEQ",
+      "type": "string"
+    },
+    {
+      "name": "UNIT_TYPE",
+      "type": "string"
+    },
+    {
+      "name": "BIRTH_DATE",
+      "type": "string"
+    },
+    {
+      "name": "EVENT_DATE",
+      "type": "string"
+    },
+    {
+      "name": "EQUIP_ID",
+      "type": "string"
+    },
+    {
+      "name": "OPERATION",
+      "type": "string"
+    },
+    {
+      "name": "EVENT_STATUS",
+      "type": "string"
+    },
+    {
+      "name": "EMP_NUM",
+      "type": "string"
+    },
+    {
+      "name": "PART_NUM",
+      "type": "string"
+    },
+    {
+      "name": "BUILD_GROUP",
+      "type": "string"
+    },
+    {
+      "name": "RUN_TYPE",
+      "type": "string"
+    },
+    {
+      "name": "EFLAGS",
+      "type": "string"
+    },
+    {
+      "name": "UFLAGS",
+      "type": "string"
+    },
+    {
+      "name": "PRODUCT_INTERNAL_NAME",
+      "type": "string"
+    },
+    {
+      "name": "SUB_BUILD_GROUP",
+      "type": "string"
+    },
+    {
+      "name": "PARAM_RETENTION_WEEK",
+      "type": "string"
+    },
+    {
+      "name": "MESSAGE_ID",
+      "type": "string"
+    },
+    {
+      "name": "DFA_PRODUCER_ID",
+      "type": "string"
+    },
+    {
+      "name": "CHUNK_INDEX",
+      "type": "int"
+    },
+    {
+      "name": "TOTAL_CHUNKS",
+      "type": "int"
+    },
+    {
+      "name": "PAYLOAD_FORMAT",
+      "type": "string",
+      "default": "zip-csv-v1"
+    },
+    {
+      "name": "CSV_LAYOUT_ID",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null
+    },
+    {
+      "name": "TOTAL_PAYLOAD_BYTES",
+      "type": "long"
+    },
+    {
+      "name": "PAYLOAD_SHA256",
+      "type": "string"
+    },
+    {
+      "name": "CHUNK_SHA256",
+      "type": "string"
+    },
+    {
+      "name": "PARAMETRIC_DATA",
+      "type": "bytes"
+    },
+    {
+      "name": "TEST_TIME_BY_STATE",
+      "type": [
+        "null",
+        {
+          "type": "array",
+          "items": {
+            "type": "record",
+            "name": "TestState",
+            "fields": [
+              {
+                "name": "STATE_NAME",
+                "type": "string"
+              },
+              {
+                "name": "SEQ",
+                "type": "string"
+              }
+            ]
+          }
+        }
+      ],
+      "default": null
+    }
+  ]
+}

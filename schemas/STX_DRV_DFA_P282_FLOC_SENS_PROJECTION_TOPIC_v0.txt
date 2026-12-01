@@ -1,0 +1,96 @@
+{
+	"SERIAL_NUM": "K6C00FEK",
+	"TRANS_SEQ": "186",
+	"UNIT_TYPE": "DRV",
+	"BIRTH_DATE": "2026-09-08 00:00:00",
+	"EVENT_DATE": "2026-11-17 10:51:37",
+	"EQUIP_ID": "GEM101",
+	"OPERATION": "CAL",
+	"EVENT_STATUS": "F",
+	"EMP_NUM": "AUTO",
+	"PART_NUM": "3V3133-960",
+	"BUILD_GROUP": "RWK",
+	"RUN_TYPE": "NBR",
+	"EFLAGS": "FsCwEtFaRr",
+	"UFLAGS": "FsCwEtFaRr",
+	"PRODUCT_INTERNAL_NAME": "DORADO",
+	"SUB_BUILD_GROUP": "KTDRDL1149E1W",
+	"PARAM_RETENTION_WEEK": "104",
+	"MESSAGE_ID": "K6C00FEK|186|K6C00FEK.6b17105137.ZIP|P282_FLOC_SENS_PROJECTION",
+	"DFA_PRODUCER_ID": "LCO-DFA-01-1569899-lcodidokl01a",
+	"PARAMETRIC_BASE64_DATA": "Some base64 encode string goes here",
+	"TEST_TIME_BY_STATE": [
+		{
+			"STATE_NAME": "BASE",
+			"SEQ": "-2"
+		},
+		{
+			"STATE_NAME": "START",
+			"SEQ": "-1"
+		},
+		{
+			"STATE_NAME": "INIT",
+			"SEQ": "0"
+		},
+		{
+			"STATE_NAME": "DNLD_SF3CODE",
+			"SEQ": "1"
+		},
+		{
+			"STATE_NAME": "INIT_DRV_INFO",
+			"SEQ": "2"
+		},
+		{
+			"STATE_NAME": "SERVO_DISABLE_ADNP",
+			"SEQ": "3"
+		},
+		{
+			"STATE_NAME": "SNAND_SCRN",
+			"SEQ": "4"
+		},
+		{
+			"STATE_NAME": "AFH4",
+			"SEQ": "5"
+		},
+		{
+			"STATE_NAME": "FAFH_CAL_COLD_TEMP",
+			"SEQ": "6"
+		},
+		{
+			"STATE_NAME": "LASER_TCC",
+			"SEQ": "7"
+		},
+		{
+			"STATE_NAME": "SENS_SCORE_COLD",
+			"SEQ": "8"
+		},
+		{
+			"STATE_NAME": "PULSE_RESPONSE_SCRN",
+			"SEQ": "9"
+		},
+		{
+			"STATE_NAME": "T339_COLD_CAL",
+			"SEQ": "10"
+		},
+		{
+			"STATE_NAME": "T150_POST_DPCO",
+			"SEQ": "11"
+		},
+		{
+			"STATE_NAME": "APC_BOLO_SETUP3",
+			"SEQ": "12"
+		},
+		{
+			"STATE_NAME": "CAL_SERVO_285",
+			"SEQ": "13"
+		},
+		{
+			"STATE_NAME": "SWOT_SENSOR_SCREEN_3",
+			"SEQ": "14"
+		},
+		{
+			"STATE_NAME": "CHAN_METRICS_COLD",
+			"SEQ": "15"
+		}
+	]
+}

@@ -1,0 +1,141 @@
+package com.seagate.fis.zipExtractor.app;
+
+import com.seagate.fis.zipExtractor.config.AppConfig;
+import com.seagate.fis.zipExtractor.kafka.KafkaConsumerWithBackoffPressure;
+import com.seagate.fis.zipExtractor.logging.LoggerProvider;
+import com.seagate.fis.zipExtractor.registry.ServiceRegistry;
+import com.seagate.fis.zipExtractor.service.ZipProcessingService;
+import org.slf4j.Logger;
+
+import java.net.UnknownHostException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.concurrent.CountDownLatch;
+
+import java.io.*;
+
+/**
+ * The DataFeedKafkaConsumerProducer class is responsible for consuming messages from a Kafka topic and processing them
+ * using a ZipProcessingService. Here's a summary of its functionality:
+ *
+ * 1. Logger Initialization: A logger is initialized to log application events and errors.
+ * 2. Configuration Loading: The class loads application configuration from a config.properties file using the
+ *    AppConfig class.
+ *
+ * 3. ZipProcessingService Initialization:
+ *    A ZipProcessingService is created with a thread pool size and queue capacity, both configurable via the AppConfig.
+ *    The service is initialized to handle ZIP file processing tasks.
+ *
+ * 4. Kafka Consumer Setup:
+ *    A KafkaConsumerWithBackoffPressure is initialized with the configuration and the ZipProcessingService.
+ *    This consumer is designed to handle backoff pressure when consuming messages.
+ *
+ * 5. Graceful Shutdown:
+ *    A shutdown hook is added to ensure the Kafka consumer shuts down gracefully when the application is terminated.
+ *
+ * 6. Kafka Consumer Execution:
+ *    The Kafka consumer starts consuming messages with a maximum backoff time (MAX_BACKOFF_MS) to handle processing
+ *    delays.
+ *    Any errors during execution are logged.
+ * 7. Error Handling: Errors during the initialization of the ZipProcessingService or Kafka consumer are caught and
+ *    logged.
+ *
+ * This class integrates Kafka message consumption with ZIP file processing, ensuring robust error handling and
+ * graceful shutdown.
+ */
+
+
+/**
+ * Main application class for consuming messages from Kafka and processing them using ZipProcessingService.
+ * @history
+ * 17-09-2025 -
+ * 1. Add a CountDownLatch to coordinate the shutdown process.
+ * 2. Use the CountDownLatch to block the main thread until the shutdown hook is triggered.
+ * 3. Ensure all resources (e.g., Kafka consumer, ZipProcessingService) are properly closed in the shutdown hook.
+ * 4. Log the shutdown process to track its progress.
+ */
+public class DataFeedKafkaApplication {
+    private static final Logger logger = LoggerProvider.getLogger(DataFeedKafkaApplication.class);
+
+    public static void main(String[] args) throws UnknownHostException {
+
+        String appVersion = System.getProperty("app.version", "Unknown Version");
+        String buildTime = System.getProperty("app.buildTime", "Unknown Build Time");
+
+        logger.info("Starting DataFeedKafkaApplication...");
+        logger.info("Application Version: {}", appVersion);
+        logger.info("Build Time: {}", buildTime);
+
+        //AppConfig config = new AppConfig("config.properties");
+        //ServiceRegistry.init(config);
+        //config.initializeRegistries();
+
+        String configPath = System.getProperty("user.dir") + System.getProperty("file.separator") + "config.properties";
+        //System.out.println("######################################### Loading configuration from: " + configPath);
+
+        AppConfig config;
+        try (InputStream inputStream = new FileInputStream(configPath)) {
+            config = new AppConfig(inputStream);
+            ServiceRegistry.init(config);
+            config.initializeRegistries();
+        } catch (IOException e) {
+            logger.error("Failed to load configuration file from root directory: ", e);
+            throw new RuntimeException(e);
+        }
+
+        int threadPoolSize = config.getInt("thread.pool.size", Runtime.getRuntime().availableProcessors());
+        int queueCapacity = config.getInt("queue.capacity", 1000);
+        int maxBackoffMs = config.getInt("max.backoff.ms", 5000);
+
+        Instant startTime = Instant.now();
+        CountDownLatch shutdownLatch = new CountDownLatch(1);
+
+        try (ZipProcessingService zipProcessingService = new ZipProcessingService(threadPoolSize, queueCapacity)) {
+            zipProcessingService.init();
+            KafkaConsumerWithBackoffPressure consumer = new KafkaConsumerWithBackoffPressure(config, zipProcessingService);
+
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                logger.info("Shutdown signal received. Stopping application...");
+                try {
+                    if (consumer != null) {
+                        consumer.shutdown();
+                    }
+                } catch (Exception e) {
+                    logger.error("Error shutting down Kafka consumer: ", e);
+                }
+                /* Do NOT close zipProcessingService here; it is closed in the polling
+                   thread's finally block
+                try {
+                    if (zipProcessingService != null) {
+                        zipProcessingService.close();
+                    }
+                } catch (Exception e) {
+                    logger.error("Error shutting down ZipProcessingService: ", e);
+                }*/
+
+                Instant endTime = Instant.now();
+                Duration elapsedTime = Duration.between(startTime, endTime);
+                logger.info("Application processed all messages in {} seconds.", elapsedTime.getSeconds());
+                logger.info("Application shutdown complete.");
+                shutdownLatch.countDown();
+            }));
+
+            try {
+                consumer.startWithBackoff(maxBackoffMs);
+            } catch (Exception e) {
+                logger.error("Application encountered an error: ", e);
+            }
+
+            try {
+                shutdownLatch.await();
+            } catch (InterruptedException e) {
+                logger.warn("Shutdown latch interrupted: ", e);
+                Thread.currentThread().interrupt();
+            }
+            logger.info("DataFeedKafkaApplication has stopped.");
+
+        } catch (Exception e) {
+            logger.error("Error initializing ZipProcessingService: ", e);
+        }
+    }
+}

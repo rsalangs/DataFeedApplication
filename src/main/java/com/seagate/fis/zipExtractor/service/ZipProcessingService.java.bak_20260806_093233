@@ -1,0 +1,529 @@
+package com.seagate.fis.zipExtractor.service;
+
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.seagate.fis.zipExtractor.kafka.KafkaMessagePublisher;
+import com.seagate.fis.zipExtractor.logging.LoggerProvider;
+import com.seagate.fis.zipExtractor.model.ZipProcessingTask;
+import com.seagate.fis.zipExtractor.monitoring.TimingData;
+import com.seagate.fis.zipExtractor.registry.ServiceRegistry;
+import com.seagate.fis.zipExtractor.util.FileUtils;
+import com.seagate.fis.zipExtractor.util.ObjectMapperProvider;
+import com.seagate.fis.zipExtractor.util.SimpleNestedZipExtractor;
+import com.seagate.fis.zipExtractor.zip.OuterZipProcessor;
+import org.apache.kafka.clients.producer.RecordMetadata;
+import org.slf4j.Logger;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.*;
+import java.util.zip.ZipFile;
+
+//## JMX stuff ##
+import javax.management.MBeanServer;
+import javax.management.ObjectName;
+import java.lang.management.ManagementFactory;
+
+/**
+ * ZipProcessingService - Is better suited for parallelism and a production environment with a high throughput of messages
+ * to process.
+ * Purpose: A multi-threaded service for processing ZIP files. It consumes tasks from a queue, processes ZIP files, and
+ * publishes results to Kafka or writes them to CSV.
+ * <p>
+ * 1. Concurrency: It uses a thread pool and a task queue to process tasks in parallel, making it capable of handling
+ * multiple tasks simultaneously.
+ * 2. Scalability: The thread pool size and queue capacity can be configured to match the system's resources and workload.
+ * 3. Asynchronous Processing: Tasks are submitted to a queue and processed asynchronously, ensuring non-blocking behavior.
+ * 4. High Throughput: Designed to handle a large volume of tasks efficiently by leveraging multi-threading.
+ * <p>
+ * Usage:
+ * Initialized with Kafka properties, thread pool size, and queue capacity.
+ * Tasks (ZipProcessingTask) are submitted to its queue using submitTask.
+ * Processes tasks in parallel using a thread pool.
+ * Handles ZIP scanning, inner ZIP extraction, Base64 encoding, and publishing to Kafka or writing to CSV.
+ * Lifecycle is managed with init (start) and close (shutdown).
+ * <p>
+ * The ZipProcessingService is a core component responsible for managing the processing of ZIP files. Here's a detailed
+ * explanation of how it works based on the provided context:
+ * 1. Initialization:
+ * - The service is initialized with a configurable thread pool size and queue capacity, which are retrieved from
+ * the AppConfig.
+ * - The thread pool is used to execute tasks concurrently, enabling high-throughput processing of ZIP files.
+ * <p>
+ * 2. Task Submission:
+ * - The service provides a method to submit tasks (ZipProcessingTask) for processing. Each task represents a unit
+ * of work related to a specific ZIP file.
+ * - The task submission checks if the task can be added to the queue. If the queue is full, the task may be
+ * rejected.
+ * 3. Task Execution:
+ * - Submitted tasks are executed by worker threads in the thread pool. Each task processes a ZIP file, which may
+ * involve extracting its contents, validating data, or performing other operations.
+ * 4. Graceful Shutdown:
+ * - The service implements a close() method (via AutoCloseable) to ensure that resources are released properly when
+ * the service is no longer needed.
+ * - During shutdown, the thread pool is terminated, and any remaining tasks are handled appropriately.
+ * 5. Error Handling:
+ * - Errors during task execution are logged to ensure visibility into issues that occur during processing.
+ * 6. Scalability:
+ * - The thread pool size and queue capacity can be adjusted based on the application's workload, allowing the service
+ * to scale for different levels of throughput.
+ * <p>
+ * Summary:
+ * This ZipProcessingService acts as a bridge between the task producer (e.g., Kafka consumer or ZIP scanner) and the actual
+ * processing logic, ensuring efficient and reliable handling of ZIP file processing tasks.
+ */
+
+public class ZipProcessingService implements AutoCloseable {
+    private static final Logger logger = LoggerProvider.getLogger(ZipProcessingService.class);
+
+    private KafkaMessagePublisher publisher;
+    private ThreadPoolExecutor executor;
+    private final int threadPoolSize;
+    private final int queueCapacity;
+
+    private final String pathPrefix;
+    private final TimingData timingData = new TimingData();
+    private final String producerID;
+    private static final double CHUNK_PAYLOAD_RATIO = 0.75D;
+    private static final double KAFKA_REQUEST_SAFETY_RATIO = 0.95D;
+
+    public ZipProcessingService(int threadPoolSize, int queueCapacity) {
+        this.threadPoolSize = threadPoolSize;
+        this.queueCapacity = queueCapacity;
+        this.pathPrefix = ServiceRegistry.getPathPrefix();
+        this.producerID = ServiceRegistry.getKafkaProducerId();
+    }
+
+    public void init() {
+        if (executor != null && !executor.isShutdown()) {
+            logger.info("ZipProcessingService already initialized.");
+            return;
+        }
+
+        try {
+            MBeanServer mBeanServer = ManagementFactory.getPlatformMBeanServer();
+            ObjectName objectName = new ObjectName("com.seagate.fis.zipExtractor.monitoring:type=TimingData");
+
+            if (!mBeanServer.isRegistered(objectName))
+              mBeanServer.registerMBean(timingData, objectName);
+
+            logger.info("TimingData MBean registered successfully.");
+        } catch (Exception e) {
+            logger.error("Failed to register TimingData MBean", e);
+        }
+
+        logger.info("Initializing ZipProcessingService...");
+        this.publisher = ServiceRegistry.getKafkaPublisher();
+
+        this.executor = new ThreadPoolExecutor(
+                threadPoolSize,
+                threadPoolSize,
+                0L,
+                TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(queueCapacity),
+                runnable -> {
+                    Thread thread = new Thread(runnable);
+                    thread.setName("ZipProcessingWorker-" + thread.getId());
+                    thread.setDaemon(false);
+                    return thread;
+                },
+                new ThreadPoolExecutor.AbortPolicy()
+        );
+    }
+
+    public boolean submitTask(ZipProcessingTask task) {
+        logger.info("Submitting task: {}", (task != null ? task.getFileName() : "null"));
+        try {
+            submitTaskAsync(task);
+            logger.info("Task {} submitted to executor.", (task != null ? task.getFileName() : "null"));
+            return true;
+        } catch (RejectedExecutionException e) {
+            logger.warn("Task queue full. Rejected task: {}", (task != null ? task.getFileName() : "null"));
+            return false;
+        } catch (RuntimeException e) {
+            logger.warn("Unable to submit task: {}", (task != null ? task.getFileName() : "null"), e);
+            return false;
+        }
+    }
+
+    public Future<Boolean> submitTaskAsync(ZipProcessingTask task) {
+        if (task == null) {
+            return CompletableFuture.completedFuture(false);
+        }
+        if (executor == null || executor.isShutdown()) {
+            throw new RejectedExecutionException("ZipProcessingService is not running");
+        }
+        return executor.submit(() -> process(task));
+    }
+
+    public boolean processTask(ZipProcessingTask task) {
+        return process(task);
+    }
+
+    public static String getShortHostName(String hostName) {
+        if (hostName == null) {
+            return null;
+        }
+
+        int dot = hostName.indexOf('.');
+        return (dot > 0) ? hostName.substring(0, dot) : hostName;
+    }
+
+    private boolean process(ZipProcessingTask task) {
+
+        logger.info("Entered process() for file: {}", (task != null ? task.getFileName() : "null"));
+
+        if (task == null) {
+            logger.error("ZipProcessingTask is null");
+            return false;
+        }
+
+        //#ORG String shortHostName = getShortHostName(task.getHost());
+        String shortHostName = getShortHostName(task.getHost());
+
+        Path hostDir = Paths.get(pathPrefix, shortHostName);
+
+        Path outerZipPath;
+
+        if (Files.isDirectory(hostDir)) {
+
+            outerZipPath = hostDir
+                    .resolve(task.getPath())
+                    .resolve(task.getFileName());
+
+        } else {
+
+            outerZipPath = Paths.get(
+                    pathPrefix,
+                    task.getPath(),
+                    task.getFileName());
+        }
+
+        String base64Encoded = null;
+
+//        try { Path outerZipPath = Paths.get(pathPrefix + shortHostName + File.separator + task.getPath(), task.getFileName());
+        try {
+
+            List<CompletableFuture<RecordMetadata>> publishFutures = new ArrayList<>();
+
+            if (!outerZipPath.toFile().exists()) {
+                logger.warn("Outer ZIP file not found: {}", outerZipPath);
+                return publishDfaExceptionIssue(task, outerZipPath, "Outer ZIP file not found");
+            }
+
+            try (ZipFile ignored = new ZipFile(outerZipPath.toFile())) {
+                logger.debug("Outer ZIP file opened successfully: {}", outerZipPath);
+            } catch (IOException e) {
+                logger.error("Outer ZIP file found but cannot be opened: {}", outerZipPath, e);
+                return publishDfaExceptionIssue(task, outerZipPath,
+                        "Outer ZIP file found but cannot be opened: " + e.getMessage());
+            }
+
+            // --- Efficient place to call the new extractor ---
+            ArrayNode testTimeByStateArray = ObjectMapperProvider.getMapper().createArrayNode();
+            try {
+                testTimeByStateArray = SimpleNestedZipExtractor.extractStateAndSeq(outerZipPath.toFile());
+                logger.info("Extracted TEST_TIME_BY_STATE: {} rows", (testTimeByStateArray != null ? testTimeByStateArray.size() : 0));
+            } catch (Exception e) {
+                logger.warn("Unable to extract TEST_TIME_BY_STATE data. Continuing with fallback value: {}", e.getMessage(), e);
+                testTimeByStateArray = createTestTimeByStateIssueArray(
+                        "Unable to open, read, or find TEST_TIME_BY_STATE file: " + e.getMessage());
+            }
+            // --------------------------------------------------
+
+            long kafkaMaxRequestSize = ServiceRegistry.getKafkaProducerMaxRequestSize();
+            long configuredChunkSize = ServiceRegistry.getMaxChunkSize(); // Fetch from config
+            long maxChunkSize = Math.min(configuredChunkSize, kafkaMaxRequestSize);
+
+            List<String> innerZipNames;
+            try {
+                innerZipNames = OuterZipProcessor.extractInnerZipNames(outerZipPath);
+            } catch (IOException e) {
+                logger.error("Outer ZIP file opened but inner ZIP names could not be read: {}", outerZipPath, e);
+                return publishDfaExceptionIssue(task, outerZipPath,
+                        "Outer ZIP file opened but inner ZIP names could not be read: " + e.getMessage());
+            }
+
+            if (innerZipNames.isEmpty()) {
+                logger.warn("Outer ZIP file opened but no included inner ZIP files were found: {}", outerZipPath);
+                return publishDfaExceptionIssue(task, outerZipPath,
+                        "Outer ZIP file opened but no included inner ZIP files were found");
+            }
+
+            int processedInnerZipCount = 0;
+            List<String> failedInnerZipNames = new ArrayList<>();
+            for (String innerZipName : innerZipNames) {
+
+                try (InputStream innerStream = OuterZipProcessor.getInnerZipStream(outerZipPath, innerZipName)) {
+                    byte[] innerZipBytes = readAllBytes(innerStream);
+                    long innerFileSize = innerZipBytes.length;
+
+                    base64Encoded = Base64.getEncoder().encodeToString(innerZipBytes);
+
+                    // Compares the raw size of the inner ZIP file (innerFileSize) with the maxChunkSize.
+                    //if (innerFileSize > maxChunkSize) {
+                    if (base64Encoded.length() > maxChunkSize) {
+                        logger.info("Inner ZIP file {} size {} exceeds max chunk size {}. Splitting into chunks.",
+                                innerZipName, innerFileSize, maxChunkSize);
+                      //publishInChunks(task, outerZipPath, innerZipName, maxChunkSize);
+                        publishInChunks(task, base64Encoded, innerZipName, maxChunkSize, testTimeByStateArray, publishFutures);
+                    } else {
+                        //publishSingleInnerZip(task, outerZipPath, innerZipName);
+                        publishSingleInnerZip(task, base64Encoded, innerZipName, testTimeByStateArray, publishFutures);
+                    }
+                    processedInnerZipCount++;
+                } catch (Exception e) {
+                    if (isTestTimeByStateZip(innerZipName)) {
+                        logger.warn("Unable to open or process TEST_TIME_BY_STATE inner ZIP {} from {}: {}",
+                                innerZipName, outerZipPath, e.getMessage(), e);
+                        if (testTimeByStateArray.isEmpty()) {
+                            testTimeByStateArray = createTestTimeByStateIssueArray(
+                                    "Unable to open or read TEST_TIME_BY_STATE file: " + e.getMessage());
+                        }
+                    } else {
+                        failedInnerZipNames.add(innerZipName);
+                        logger.error("Error opening or processing inner ZIP file {} from {}: {}",
+                                innerZipName, outerZipPath, e.getMessage(), e);
+                    }
+                }
+            }
+            if (processedInnerZipCount == 0) {
+                return publishDfaExceptionIssue(task, outerZipPath,
+                        "Outer ZIP file opened but none of the inner ZIP files could be opened or processed: "
+                                + String.join(", ", failedInnerZipNames));
+            }
+            publisher.awaitAll(publishFutures);
+            if (!failedInnerZipNames.isEmpty()) {
+                return publishDfaExceptionIssue(task, outerZipPath,
+                        "One or more inner ZIP files could not be opened or processed: "
+                                + String.join(", ", failedInnerZipNames));
+            }
+            return true;
+        } catch (Exception e) {
+            logger.error("Error processing task for serial={} uuid={}", task.getSerial(), task.getTSeq(), e);
+            //## Place to publish an error message to Kafka for the failed processing.
+            return false;
+        }
+    }
+
+    private void publishInChunks(ZipProcessingTask task, String base64Encoded, String innerZipName, long maxChunkSize,
+                                 ArrayNode testTimeByStateArray,
+                                 List<CompletableFuture<RecordMetadata>> publishFutures) throws IOException {
+        try {
+            String parametricName = getParametricName(innerZipName);
+            String messageId = buildMessageId(task, parametricName);
+            int adjustedChunkSize = calculateAdjustedChunkSize(task, parametricName, messageId, maxChunkSize, testTimeByStateArray);
+
+            int totalChunks = (int) ((base64Encoded.length() + (long) adjustedChunkSize - 1) / adjustedChunkSize);
+
+            for (int chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+                long chunkStartTime = System.currentTimeMillis();
+
+                int start = chunkIndex * adjustedChunkSize;
+                int end = Math.min(start + adjustedChunkSize, base64Encoded.length());
+                String base64Chunk = base64Encoded.substring(start, end);
+
+                ObjectNode enrichedKeyNode = task.getKeyNode().deepCopy();
+                enrichedKeyNode.put("PARAMETRIC_NAME", parametricName);
+
+                ObjectNode enrichedValueNode = task.getValueNode().deepCopy();
+                enrichedValueNode.put("MESSAGE_ID", messageId);
+                enrichedValueNode.put("CHUNK_INDEX", chunkIndex);
+                enrichedValueNode.put("TOTAL_CHUNKS", totalChunks);
+                enrichedValueNode.put("DFA_PRODUCER_ID", producerID);
+                enrichedValueNode.put("PARAMETRIC_BASE64_DATA", base64Chunk);
+
+                if (!testTimeByStateArray.isEmpty() && !isTestTimeByStateZip(parametricName)) {
+                    enrichedValueNode.set("TEST_TIME_BY_STATE", testTimeByStateArray);
+                }
+
+                String topic = ServiceRegistry.getKafkaPubTopicPrefix() + parametricName + ServiceRegistry.getKafkaPubTopicSuffix();
+                String keyJson = ObjectMapperProvider.getMapper().writeValueAsString(enrichedKeyNode);
+                String valueJson = ObjectMapperProvider.getMapper().writeValueAsString(enrichedValueNode);
+
+                validateMessageSize(keyJson, valueJson, innerZipName, chunkIndex);
+                publishFutures.add(publisher.publishAsync(topic, keyJson, valueJson));
+//                logger.debug("@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@   ----  Published chunk {} of {} to topic {} (key length: {}, value length: {})",
+//                        chunkIndex + 1, totalChunks, topic, keyJson.length(), valueJson.length());
+
+                long chunkEndTime = System.currentTimeMillis();
+                long elapsedTime = chunkEndTime - chunkStartTime;
+                timingData.recordTiming(parametricName + "_chunk_" + chunkIndex, elapsedTime);
+            }
+        } catch (IOException e) {
+            logger.error("Error reading inner ZIP file {}: {}", innerZipName, e.getMessage(), e);
+            throw e;
+        }
+    }
+
+    private void publishSingleInnerZip(ZipProcessingTask task, String base64Encoded, String innerZipName,
+                                       ArrayNode testTimeByStateArray,
+                                       List<CompletableFuture<RecordMetadata>> publishFutures) throws IOException {
+        try {
+            ObjectNode enrichedKeyNode = task.getKeyNode().deepCopy();
+            String parametricName = getParametricName(innerZipName);
+            enrichedKeyNode.put("PARAMETRIC_NAME", parametricName);
+
+            ObjectNode enrichedValueNode = task.getValueNode().deepCopy();
+            enrichedValueNode.put("MESSAGE_ID", buildMessageId(task, parametricName));
+            enrichedValueNode.put("DFA_PRODUCER_ID", producerID);
+            enrichedValueNode.put("PARAMETRIC_BASE64_DATA", base64Encoded);
+
+            if (!testTimeByStateArray.isEmpty() && !isTestTimeByStateZip(parametricName)) {
+                enrichedValueNode.set("TEST_TIME_BY_STATE", testTimeByStateArray);
+            }
+
+            String topic = ServiceRegistry.getKafkaPubTopicPrefix() + parametricName + ServiceRegistry.getKafkaPubTopicSuffix();
+            String keyJson = ObjectMapperProvider.getMapper().writeValueAsString(enrichedKeyNode);
+            String valueJson = ObjectMapperProvider.getMapper().writeValueAsString(enrichedValueNode);
+
+            validateMessageSize(keyJson, valueJson, innerZipName, 0);
+            publishFutures.add(publisher.publishAsync(topic, keyJson, valueJson));
+//            logger.debug("@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@   ----  Published inner ZIP {} to topic {} (key length: {}, value length: {})",
+//                    innerZipName, topic, keyJson.length(), valueJson.length());
+        } catch (Exception e) {
+            logger.error("Error processing inner ZIP file {}: {}", innerZipName, e.getMessage(), e);
+            throw e;
+        }
+    }
+
+    private int calculateAdjustedChunkSize(ZipProcessingTask task, String parametricName, String messageId,
+                                           long maxChunkSize, ArrayNode testTimeByStateArray) throws IOException {
+        long kafkaMaxRequestSize = ServiceRegistry.getKafkaProducerMaxRequestSize();
+        long maxMessageSize = Math.min(maxChunkSize, kafkaMaxRequestSize);
+        long defaultPayloadSize = (long) Math.floor(maxMessageSize * CHUNK_PAYLOAD_RATIO);
+
+        ObjectNode keyTemplate = task.getKeyNode().deepCopy();
+        keyTemplate.put("PARAMETRIC_NAME", parametricName);
+
+        ObjectNode valueTemplate = task.getValueNode().deepCopy();
+        valueTemplate.put("MESSAGE_ID", messageId);
+        valueTemplate.put("CHUNK_INDEX", 0);
+        valueTemplate.put("TOTAL_CHUNKS", Integer.MAX_VALUE);
+        valueTemplate.put("DFA_PRODUCER_ID", producerID);
+        valueTemplate.put("PARAMETRIC_BASE64_DATA", "");
+
+        if (!testTimeByStateArray.isEmpty() && !parametricName.equals("TEST_TIME_BY_STATE")) {
+            valueTemplate.set("TEST_TIME_BY_STATE", testTimeByStateArray);
+        }
+
+        String keyJson = ObjectMapperProvider.getMapper().writeValueAsString(keyTemplate);
+        String valueJson = ObjectMapperProvider.getMapper().writeValueAsString(valueTemplate);
+        long metadataBytes = keyJson.getBytes(StandardCharsets.UTF_8).length
+                + valueJson.getBytes(StandardCharsets.UTF_8).length;
+        long safeRequestBytes = (long) Math.floor(maxMessageSize * KAFKA_REQUEST_SAFETY_RATIO);
+        long adjustedChunkSize = Math.min(defaultPayloadSize, safeRequestBytes - metadataBytes);
+
+        if (adjustedChunkSize <= 0 || adjustedChunkSize > Integer.MAX_VALUE) {
+            throw new IOException("Unable to create a valid chunk size for " + parametricName
+                    + ". Metadata bytes=" + metadataBytes + ", max message bytes=" + maxMessageSize);
+        }
+
+        return (int) adjustedChunkSize;
+    }
+
+    private void validateMessageSize(String keyJson, String valueJson, String innerZipName, int chunkIndex) throws IOException {
+        long messageBytes = keyJson.getBytes(StandardCharsets.UTF_8).length
+                + valueJson.getBytes(StandardCharsets.UTF_8).length;
+        long kafkaMaxRequestSize = ServiceRegistry.getKafkaProducerMaxRequestSize();
+
+        if (messageBytes > kafkaMaxRequestSize) {
+            throw new IOException("Kafka message for " + innerZipName + " chunk " + chunkIndex
+                    + " is too large. Message bytes=" + messageBytes
+                    + ", kafka.producer.max.request.size=" + kafkaMaxRequestSize);
+        }
+    }
+
+    private String getParametricName(String innerZipName) {
+        int zipIndex = innerZipName.toUpperCase(Locale.ROOT).lastIndexOf(".ZIP");
+        if (zipIndex <= 0) {
+            throw new IllegalArgumentException("Inner ZIP name must end with .zip: " + innerZipName);
+        }
+        return innerZipName.substring(0, zipIndex);
+    }
+
+    private String buildMessageId(ZipProcessingTask task, String parametricName) {
+        return task.getSerial() + "|" + task.getTSeq() + "|" + task.getFileName() + "|" + parametricName;
+    }
+
+    private ArrayNode createTestTimeByStateIssueArray(String message) {
+        ArrayNode issueArray = ObjectMapperProvider.getMapper().createArrayNode();
+        ObjectNode issueNode = ObjectMapperProvider.getMapper().createObjectNode();
+        issueNode.put("STATE_NAME", message);
+        issueNode.put("SEQ", "");
+        issueArray.add(issueNode);
+        return issueArray;
+    }
+
+    private boolean isTestTimeByStateZip(String innerZipName) {
+        String normalizedName = innerZipName.replace('\\', '/');
+        int lastSlash = normalizedName.lastIndexOf('/');
+        String fileName = lastSlash >= 0 ? normalizedName.substring(lastSlash + 1) : normalizedName;
+        return fileName.equalsIgnoreCase("TEST_TIME_BY_STATE")
+                || fileName.equalsIgnoreCase("TEST_TIME_BY_STATE.ZIP");
+    }
+
+    private byte[] readAllBytes(InputStream inputStream) throws IOException {
+        try (ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
+            byte[] data = new byte[8192];
+            int bytesRead;
+            while ((bytesRead = inputStream.read(data, 0, data.length)) != -1) {
+                buffer.write(data, 0, bytesRead);
+            }
+            return buffer.toByteArray();
+        }
+    }
+
+    private boolean publishDfaExceptionIssue(ZipProcessingTask task, Path outerZipPath, String errorMsg) {
+        try {
+            ObjectNode resultFileIssueMessage = ObjectMapperProvider.getMapper().createObjectNode();
+            resultFileIssueMessage.put("host", task.getHost());
+            resultFileIssueMessage.put("path", task.getPath());
+            resultFileIssueMessage.put("fileName", task.getFileName());
+            resultFileIssueMessage.put("error", errorMsg);
+            resultFileIssueMessage.put("DFA_PRODUCER_ID", producerID);
+
+            String resultFileIssueJson = ObjectMapperProvider.getMapper().writeValueAsString(resultFileIssueMessage);
+
+            String resultsfileIssueTopic = ServiceRegistry.getKafkaDfaExceptionTopic();
+            CompletableFuture<RecordMetadata> publishFuture =
+                    publisher.publishAsync(resultsfileIssueTopic, task.getFileName(), resultFileIssueJson);
+            publisher.awaitAll(java.util.Collections.singletonList(publishFuture));
+
+            logger.info(errorMsg + " - {}", task.getHost() + File.pathSeparator + task.getPath()
+                    + File.pathSeparator + task.getFileName());
+            return true;
+        } catch (Exception e) {
+            logger.error("Failed to publish DFA exception issue for file: {}", outerZipPath, e);
+            return false;
+        }
+    }
+
+    @Override
+    public void close() {
+        logger.info("Shutting down ZipProcessingService...");
+        if (executor != null) {
+            executor.shutdown();
+            try {
+                if (!executor.awaitTermination(30, TimeUnit.SECONDS)) {
+                    logger.warn("ZipProcessingService did not stop within timeout; forcing shutdown.");
+                    executor.shutdownNow();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                executor.shutdownNow();
+            }
+        }
+        if (publisher != null) {
+            publisher.close();
+        }
+    }
+
+}

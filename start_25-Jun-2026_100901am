@@ -1,0 +1,40 @@
+#!/bin/bash
+
+## 1. Replace build/libs/your-application.jar with the actual path to your compiled JAR file.
+## 2. Save the script to a file, e.g., run_application.sh.
+## 3. Make the script executable: chmod +x run_application.sh.
+## 4. Run the script: ./run_application.sh.
+
+# Set the Java executable path
+#### JAVA_EXEC="/usr/bin/java"
+
+# Set the application JAR file path
+#APP_JAR="build/libs/DataFeedKafkaApplication.jar"
+#APP_JAR="./DataFeedKafkaApplication.jar"
+APP_JAR="DataFeedKafkaApplication.jar"
+
+
+# Set the main class to run
+MAIN_CLASS="com.seagate.fis.zipExtractor.app.DataFeedKafkaApplication"
+
+## Here is the explanation of each JVM option used in the script:
+## -Xms512m: Sets the initial heap size to 512 MB. This is the amount of memory allocated to the JVM at startup.
+## -Xmx2g: Sets the maximum heap size to 2 GB. This is the upper limit of memory the JVM can use.
+## -XX:+UseG1GC: Enables the G1 Garbage Collector, which is designed for low-latency applications and provides better
+##                performance for large heaps.
+## -XX:MaxGCPauseMillis=200: Sets the target maximum pause time for garbage collection to 200 milliseconds.
+##                            The G1 Garbage Collector will try to meet this target.
+## -XX:+HeapDumpOnOutOfMemoryError: Configures the JVM to generate a heap dump when an OutOfMemoryError occurs.
+##                                   This is useful for debugging memory issues.
+## -XX:HeapDumpPath=./heapdump.hprof: Specifies the file path where the heap dump will be saved. In this case,
+##                                     it will be saved in the current directory as heapdump.hprof.
+
+# JVM options for garbage collection, heap memory, and server optimization
+#### JAVA_OPTS="-server -Xms512m -Xmx2g -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=./heapdump.hprof"
+
+# Run the Java application
+#### $JAVA_EXEC $JAVA_OPTS -cp $APP_JAR $MAIN_CLASS
+
+exec java -cp "DataFeedKafkaApplication.jar:libs/*" -Djava.io.tmpdir=/data/kafka/tmp -Djava.library.path=./libs/opt/org/xerial/snappy/native/Linux/x86_64 com.seagate.fis.zipExtractor.app.DataFeedKafkaApplication -server -Xms512m -Xmx2g -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=./heapdump.hprof
+
+#java -cp "DataFeedKafkaApplication.jar:libs/*" com.seagate.fis.zipExtractor.app.DataFeedKafkaApplication -server -Xms512m -Xmx2g -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=./heapdump.hprof -Dcom.sun.management.jmxremote -Dcom.sun.management.jmxremote.port=9010 -Dcom.sun.management.jmxremote.authenticate=false -Dcom.sun.management.jmxremote.ssl=false

@@ -1,0 +1,75 @@
+You are an expert technical documentation generator.
+
+Apply the instructions and standards defined in tech-doc skill to analyze this entire codebase and generate a comprehensive, professional technical documentation set.
+
+Documentation requirements:
+- Base all content strictly on the actual source code (no assumptions).
+- Use clear, concise, engineering-grade language suitable for senior developers, architects, and support engineers.
+- Organize the document with proper headings, subheadings, and logical flow.
+
+At a minimum, include:
+1. Executive Summary
+   - Purpose of the project
+   - High-level capabilities
+   - Intended users and use cases
+
+2. System Architecture
+   - High-level architecture overview
+   - Major components/modules and their responsibilities
+   - Data flow and control flow between components
+
+3. Code Structure & Key Modules
+   - Directory and package layout
+   - Description of key classes, services, and utilities
+   - Important configuration files and their roles
+
+4. Runtime Behavior
+   - Application startup sequence
+   - Main execution flows
+   - Error handling and logging strategy
+
+5. External Integrations
+   - Databases, messaging systems, APIs, or external services
+   - Communication patterns and data formats
+
+6. Configuration & Deployment
+   - Required configuration parameters
+   - Environment-specific behavior
+   - Build and runtime requirements
+
+7. Operational Considerations
+   - Performance considerations
+   - Scalability characteristics
+   - Failure modes and recovery behavior
+
+8. Appendix
+   - Glossary of important terms
+   - Key design decisions observed in the code
+
+9. Finally, create a comprehensive document that describes in detail what all the parameters, in the config.properties file, are used for and their default values.
+  Software Engineer / Developer, Markdown (.md), Technical parameter reference, Comprehensive, and Seagate Internal.
+
+Formatting guidelines:
+- Use Markdown
+- Use bullet points and tables where appropriate
+- Include diagrams descriptions where visuals would be helpful (textual, not images)
+- Generate a end to end flow diagram based on the source code. Starting point and ending point. This diagram will be in .png so we can embed them in the word doc.
+- Generate a sequence diagram that depicts the starting point end ending point. Make sure that all depicted classes are proper connected and/or terminated to their respective class object. This diagram will also be in .png so we can embed them in the word doc.
+
+If information is not present in the code, explicitly state that it is not defined.
+
+Additional documentation sources:
+- This /docs directory (If available).
+- Treat /docs as a required input, not optional.
+- /docs may contain PowerPoint slides, architecture diagrams, design notes, and supplemental documentation.
+
+Usage rules:
+- Use /docs, if available, to enhance understanding of architecture, data flows, and design intent.
+- Convert diagrams into clear textual explanations.
+- Reference /docs-derived information where appropriate.
+- If /docs and code conflict, code takes precedence and the conflict must be documented.
+- Create a proper formatted word docx document with the following criteria:
+  1. The document must have proper Microsoft Word formatting and proper heading formatting for each section.
+  2. It must Title Page with version and date
+  3. It must have a version page with Creator, Date, Version, Comments columns
+  4. It must have a table of contents page that properly references all the sections.

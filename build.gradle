@@ -1,0 +1,124 @@
+import java.text.SimpleDateFormat
+import java.util.Date
+
+plugins {
+    id 'java-library'
+    id 'application'
+    id 'maven-publish'
+
+    // Shadow plugin for optional fat-jar builds
+    id 'com.gradleup.shadow' version '9.0.0'
+}
+
+// Generate build time dynamically
+def buildTime = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date())
+
+group = 'com.seagate.fis'
+version = '0.3.1-rc4'
+
+application {
+    mainClass = 'com.seagate.fis.zipExtractor.app.DataFeedKafkaApplication'
+}
+
+
+tasks.processResources {
+    filesMatching("version.properties") {
+        expand(
+                name: project.name,
+                version: project.version,
+                buildTime: buildTime
+        )
+    }
+}
+
+println "Build Time: ${buildTime}"
+
+// Configure the executable thin JAR manifest
+jar {
+    zip64 true
+
+    manifest {
+        attributes(
+                'Main-Class': application.mainClass.get(),
+                'Implementation-Title': project.name,
+                'Implementation-Version': project.version,
+                'Build-Time': buildTime
+        )
+    }
+}
+
+// Pass version and build time when running via Gradle
+tasks.withType(JavaExec).configureEach {
+    systemProperty 'app.version', project.version
+    systemProperty 'app.buildTime', buildTime
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+
+    // Logging
+    implementation 'org.slf4j:slf4j-api:2.0.15'
+
+    implementation 'org.apache.logging.log4j:log4j-core:2.20.0'
+    implementation 'org.apache.logging.log4j:log4j-api:2.20.0'
+    implementation 'org.apache.logging.log4j:log4j-slf4j2-impl:2.20.0'
+
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.17.1'
+    implementation 'com.fasterxml.jackson.core:jackson-core:2.17.1'
+    implementation 'com.fasterxml.jackson.core:jackson-annotations:2.17.1'
+
+    // CSV
+    implementation 'org.apache.commons:commons-csv:1.14.1'
+
+    // Kafka
+    implementation 'org.apache.kafka:kafka-clients:4.1.0'
+
+    // Hive
+    implementation 'org.apache.hive:hive-exec:4.1.0'
+
+    // Snappy Compression
+    implementation 'org.xerial.snappy:snappy-java:1.1.10.1'
+
+    // External JARs from local libs folder
+    implementation fileTree(dir: 'libs', include: ['*.jar'])
+
+    // JUnit
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+// Fat jar configuration (all-in-one jar) using Shadow
+shadowJar {
+    archiveClassifier.set('all')
+
+    manifest {
+        attributes(
+                'Main-Class': application.mainClass.get(),
+                'Implementation-Title': project.name,
+                'Implementation-Version': project.version,
+                'Build-Time': buildTime
+        )
+    }
+
+    zip64 true
+
+    dependencies {
+        // Example exclusion already present
+        exclude(dependency('org.apache.curator:apache-curator:.*'))
+    }
+}
+
+// Copy all runtime dependencies into a deployable libs folder for thin-jar deployment
+tasks.register('copyRuntimeLibs', Copy) {
+    from configurations.runtimeClasspath
+    into "$buildDir/libs/deps"
+
+    // Avoid failure when the same JAR appears more than once on the classpath
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}

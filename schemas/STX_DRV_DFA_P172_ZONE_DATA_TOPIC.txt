@@ -1,0 +1,112 @@
+{
+	"SERIAL_NUM": "K6C01XKW",
+	"TRANS_SEQ": "14",
+	"UNIT_TYPE": "DRV",
+	"BIRTH_DATE": "2026-10-26 00:00:00",
+	"EVENT_DATE": "2026-11-17 11:24:57",
+	"EQUIP_ID": "LCONIM01",
+	"OPERATION": "SCOPY",
+	"EVENT_STATUS": "P",
+	"EMP_NUM": "AUTO",
+	"PART_NUM": "3RT113-960",
+	"BUILD_GROUP": "RWK",
+	"RUN_TYPE": "NBP",
+	"EFLAGS": "FsCwEtSiSy",
+	"UFLAGS": "FsCwEtSiSy",
+	"PRODUCT_INTERNAL_NAME": "DORADO",
+	"SUB_BUILD_GROUP": "KTDBDL0394A",
+	"PARAM_RETENTION_WEEK": "104",
+	"MESSAGE_ID": "K6C01XKW|14|K6C01XKW.6b17112457.ZIP|P172_ZONE_DATA",
+	"DFA_PRODUCER_ID": "LCO-DFA-01-1569899-lcodidokl01a",
+	"PARAMETRIC_BASE64_DATA": "Some base64 encode string goes here",
+	"TEST_TIME_BY_STATE": [
+		{
+			"STATE_NAME": "BASE",
+			"SEQ": "-2"
+		},
+		{
+			"STATE_NAME": "START",
+			"SEQ": "-1"
+		},
+		{
+			"STATE_NAME": "INIT",
+			"SEQ": "0"
+		},
+		{
+			"STATE_NAME": "DNLD_SCOPY_CODE",
+			"SEQ": "1"
+		},
+		{
+			"STATE_NAME": "SETUP_SCOPY_PROC",
+			"SEQ": "2"
+		},
+		{
+			"STATE_NAME": "INIT_PREAMP2",
+			"SEQ": "3"
+		},
+		{
+			"STATE_NAME": "INIT_RAP",
+			"SEQ": "4"
+		},
+		{
+			"STATE_NAME": "WRT_FINAL_SPRL_REF_HDS",
+			"SEQ": "5"
+		},
+		{
+			"STATE_NAME": "DNLD_SCOPY_STEP2",
+			"SEQ": "6"
+		},
+		{
+			"STATE_NAME": "SETUP_PROC_STEP2",
+			"SEQ": "7"
+		},
+		{
+			"STATE_NAME": "WRT_SNGLZN_SVO_PTRN",
+			"SEQ": "8"
+		},
+		{
+			"STATE_NAME": "DNLD_SCOPY_STEP3",
+			"SEQ": "9"
+		},
+		{
+			"STATE_NAME": "SETUP_PROC_STEP3",
+			"SEQ": "10"
+		},
+		{
+			"STATE_NAME": "WRT_FNSPRL_FSNGL_ZN",
+			"SEQ": "11"
+		},
+		{
+			"STATE_NAME": "DNLD_SCOPY_STEP4",
+			"SEQ": "12"
+		},
+		{
+			"STATE_NAME": "SETUP_PROC_STEP4",
+			"SEQ": "13"
+		},
+		{
+			"STATE_NAME": "WRT_FNL_SVO_PTTRN",
+			"SEQ": "14"
+		},
+		{
+			"STATE_NAME": "DELTA_IOP_MONITOR",
+			"SEQ": "15"
+		},
+		{
+			"STATE_NAME": "SCOPY_FEED_FORWARD",
+			"SEQ": "16"
+		},
+		{
+			"STATE_NAME": "SAVE_STATE",
+			"SEQ": "17"
+		},
+		{
+			"STATE_NAME": "END_TEST",
+			"SEQ": "18"
+		},
+		{
+			"STATE_NAME": "END",
+			"SEQ": "19"
+		}
+	]
+}

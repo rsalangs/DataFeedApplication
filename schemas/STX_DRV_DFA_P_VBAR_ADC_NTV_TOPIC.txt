@@ -1,0 +1,196 @@
+{
+	"SERIAL_NUM": "ZYT0077N",
+	"TRANS_SEQ": "569",
+	"UNIT_TYPE": "DRV",
+	"BIRTH_DATE": "2024-06-20 00:00:00",
+	"EVENT_DATE": "2026-11-17 11:26:09",
+	"EQUIP_ID": "W2DVT04",
+	"OPERATION": "CAL2",
+	"EVENT_STATUS": "P",
+	"EMP_NUM": "AUTO",
+	"PART_NUM": "3UD103-999",
+	"BUILD_GROUP": "TBD",
+	"RUN_TYPE": "NBR",
+	"EFLAGS": "FsCwEtDfRr",
+	"UFLAGS": "FsCwEtDfRr",
+	"PRODUCT_INTERNAL_NAME": "MARLIN1D2D",
+	"SUB_BUILD_GROUP": "0603AT",
+	"PARAM_RETENTION_WEEK": "104",
+	"MESSAGE_ID": "ZYT0077N|569|ZYT0077N.6b18022554.ZIP|P_VBAR_ADC_NTV",
+	"DFA_PRODUCER_ID": "LCO-DFA-01-1569899-lcodidokl01a",
+	"PARAMETRIC_BASE64_DATA": "Some base64 encode string goes here",
+	"TEST_TIME_BY_STATE": [
+		{
+			"STATE_NAME": "BASE",
+			"SEQ": "-2"
+		},
+		{
+			"STATE_NAME": "START",
+			"SEQ": "-1"
+		},
+		{
+			"STATE_NAME": "INIT",
+			"SEQ": "0"
+		},
+		{
+			"STATE_NAME": "DNLD_SF3CODE",
+			"SEQ": "1"
+		},
+		{
+			"STATE_NAME": "INIT_DRV_INFO",
+			"SEQ": "2"
+		},
+		{
+			"STATE_NAME": "SNAND_SCRN",
+			"SEQ": "3"
+		},
+		{
+			"STATE_NAME": "DBI_LOG_TO_PC",
+			"SEQ": "4"
+		},
+		{
+			"STATE_NAME": "FINE_UJOG_INIT",
+			"SEQ": "5"
+		},
+		{
+			"STATE_NAME": "BER_INIT",
+			"SEQ": "6"
+		},
+		{
+			"STATE_NAME": "VBAR_ZN",
+			"SEQ": "7"
+		},
+		{
+			"STATE_NAME": "GMR_RES_4",
+			"SEQ": "8"
+		},
+		{
+			"STATE_NAME": "HEATER_RES2",
+			"SEQ": "9"
+		},
+		{
+			"STATE_NAME": "VBAR_SME1",
+			"SEQ": "10"
+		},
+		{
+			"STATE_NAME": "VBAR_SME1",
+			"SEQ": "11"
+		},
+		{
+			"STATE_NAME": "VBAR_SME1",
+			"SEQ": "12"
+		},
+		{
+			"STATE_NAME": "VBAR_SME1",
+			"SEQ": "13"
+		},
+		{
+			"STATE_NAME": "VBAR_ATI",
+			"SEQ": "14"
+		},
+		{
+			"STATE_NAME": "VBAR_SME2HMS",
+			"SEQ": "15"
+		},
+		{
+			"STATE_NAME": "VBAR_SME2HMS",
+			"SEQ": "16"
+		},
+		{
+			"STATE_NAME": "VBAR_SME2HMS",
+			"SEQ": "17"
+		},
+		{
+			"STATE_NAME": "CAPACITY_VERIFY",
+			"SEQ": "18"
+		},
+		{
+			"STATE_NAME": "LFA_DBER_CAL2",
+			"SEQ": "19"
+		},
+		{
+			"STATE_NAME": "SET_STATIC_RAP_CAP",
+			"SEQ": "20"
+		},
+		{
+			"STATE_NAME": "DERIVED_OPTI_1",
+			"SEQ": "21"
+		},
+		{
+			"STATE_NAME": "BER_OPTI",
+			"SEQ": "22"
+		},
+		{
+			"STATE_NAME": "OAR_BER",
+			"SEQ": "23"
+		},
+		{
+			"STATE_NAME": "DISP_CHAN_1",
+			"SEQ": "24"
+		},
+		{
+			"STATE_NAME": "DISP_ADAPTS",
+			"SEQ": "25"
+		},
+		{
+			"STATE_NAME": "CAL2_BER",
+			"SEQ": "26"
+		},
+		{
+			"STATE_NAME": "IOP_DAC_CHECK",
+			"SEQ": "27"
+		},
+		{
+			"STATE_NAME": "GMR_RES_6",
+			"SEQ": "28"
+		},
+		{
+			"STATE_NAME": "T299_ATI",
+			"SEQ": "29"
+		},
+		{
+			"STATE_NAME": "T299_DS_ATI",
+			"SEQ": "30"
+		},
+		{
+			"STATE_NAME": "HME_COMPONENT_TESTS",
+			"SEQ": "31"
+		},
+		{
+			"STATE_NAME": "HAMR_WRTABILITY_CHK",
+			"SEQ": "32"
+		},
+		{
+			"STATE_NAME": "HD_STABILITY_CAL2",
+			"SEQ": "33"
+		},
+		{
+			"STATE_NAME": "DVL_POST_VBAR",
+			"SEQ": "34"
+		},
+		{
+			"STATE_NAME": "T107_PC_DEFECT_TRANS",
+			"SEQ": "35"
+		},
+		{
+			"STATE_NAME": "DELTA_MR_RES",
+			"SEQ": "36"
+		},
+		{
+			"STATE_NAME": "FAFH_PSV_CLR_CAL_1",
+			"SEQ": "37"
+		},
+		{
+			"STATE_NAME": "SAVE_STATE",
+			"SEQ": "38"
+		},
+		{
+			"STATE_NAME": "END_TEST",
+			"SEQ": "39"
+		},
+		{
+			"STATE_NAME": "END",
+			"SEQ": "40"
+		}
+	]
+}

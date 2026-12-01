@@ -1,0 +1,41 @@
+#!/bin/bash
+
+PID_FILE=".DataFeedKafkaApplication.pid"
+APP_MAIN="com.seagate.fis.zipExtractor.app.DataFeedKafkaApplication"
+APP_PATTERN="com\\.seagate\\.fis\\.zipExtractor\\.app\\.DataFeedKafkaApplication"
+
+pid_matches_app() {
+  PID="$1"
+  [ -n "$PID" ] && ps -p "$PID" -o args= 2>/dev/null | grep -Fq "$APP_MAIN"
+}
+
+stop_pid() {
+  PID="$1"
+
+  if ! pid_matches_app "$PID"; then
+    return 1
+  fi
+
+  kill "$PID"
+  return 0
+}
+
+if [ -f "$PID_FILE" ]; then
+  PID="$(cat "$PID_FILE")"
+  if stop_pid "$PID"; then
+    rm -f "$PID_FILE"
+    echo "Stop signal sent to pid $PID"
+    exit 0
+  fi
+  rm -f "$PID_FILE"
+fi
+
+PIDS="$(pgrep -f "$APP_PATTERN")"
+
+if [ -z "$PIDS" ]; then
+  echo "Application is not running"
+  exit 0
+fi
+
+kill $PIDS
+echo "Stop signal sent to pid(s): $PIDS"

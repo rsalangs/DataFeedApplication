@@ -1,0 +1,349 @@
+{
+  "type": "record",
+  "name": "CompositeHeader",
+  "namespace": "com.example.seatrack",
+  "doc": "Structured value for STX_GFIT_SEATRACK_COMPOSITE_HEADER_TOPIC. Preserve seven source arrays and all scalar strings. Select the organization namespace and confirm production nullability before initial registration.",
+  "fields": [
+    {
+      "name": "EVENT_MASTER",
+      "doc": "Event summary records; preserve the source array and field values.",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "EventMaster",
+          "fields": [
+            {
+              "name": "KEY",
+              "type": "string",
+              "doc": "Payload field retained as supplied; not the Kafka record key."
+            },
+            {
+              "name": "SERIAL_NUM",
+              "type": "string"
+            },
+            {
+              "name": "LAST_TRANS_SEQ",
+              "type": "string"
+            },
+            {
+              "name": "LAST_EVENT_DATE",
+              "type": "string",
+              "doc": "Source date/time text. Timezone is not established by this sample."
+            },
+            {
+              "name": "LAST_OP",
+              "type": "string"
+            },
+            {
+              "name": "LAST_STATUS",
+              "type": "string"
+            },
+            {
+              "name": "LAST_OP_CNT",
+              "type": "string"
+            },
+            {
+              "name": "FAIL_CNT",
+              "type": "string"
+            },
+            {
+              "name": "UFLAGS",
+              "type": "string"
+            },
+            {
+              "name": "PART_NUM",
+              "type": "string"
+            },
+            {
+              "name": "BUILD_GROUP",
+              "type": "string"
+            },
+            {
+              "name": "BIRTH_DATE",
+              "type": "string",
+              "doc": "Source date/time text. Timezone is not established by this sample."
+            },
+            {
+              "name": "PROCESS_ID",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "EVENT",
+      "doc": "Event detail records; KEY is a payload field, not the Kafka record key.",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "Event",
+          "fields": [
+            {
+              "name": "KEY",
+              "type": "string",
+              "doc": "Payload field retained as supplied; not the Kafka record key."
+            },
+            {
+              "name": "SERIAL_NUM",
+              "type": "string"
+            },
+            {
+              "name": "TRANS_SEQ",
+              "type": "string"
+            },
+            {
+              "name": "START_DATE",
+              "type": "string",
+              "doc": "Source date/time text. Timezone is not established by this sample."
+            },
+            {
+              "name": "EVENT_DATE",
+              "type": "string",
+              "doc": "Source date/time text. Timezone is not established by this sample."
+            },
+            {
+              "name": "EQUIP_TYPE",
+              "type": "string"
+            },
+            {
+              "name": "EQUIP_ID",
+              "type": "string"
+            },
+            {
+              "name": "LOC_ID",
+              "type": "string"
+            },
+            {
+              "name": "SLOT",
+              "type": "string"
+            },
+            {
+              "name": "OPERATION",
+              "type": "string"
+            },
+            {
+              "name": "EVENT_STATUS",
+              "type": "string"
+            },
+            {
+              "name": "EMP_NUM",
+              "type": "string"
+            },
+            {
+              "name": "EFLAGS",
+              "type": "string"
+            },
+            {
+              "name": "UFLAGS",
+              "type": "string"
+            },
+            {
+              "name": "AFLAGS",
+              "type": "string"
+            },
+            {
+              "name": "PART_NUM",
+              "type": "string"
+            },
+            {
+              "name": "BUILD_GROUP",
+              "type": "string"
+            },
+            {
+              "name": "SOFT_REV",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "FILE_LOCATOR",
+      "doc": "External file references. COMPRESSED describes the referenced file, not this Kafka message.",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "FileLocator",
+          "fields": [
+            {
+              "name": "FILE_NAME",
+              "type": "string"
+            },
+            {
+              "name": "FILE_TYPE",
+              "type": "string"
+            },
+            {
+              "name": "PATH",
+              "type": "string"
+            },
+            {
+              "name": "HOST",
+              "type": "string"
+            },
+            {
+              "name": "COMPRESSED",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "RET",
+      "doc": "Retention metadata. These values do not configure Kafka topic retention.",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "Retention",
+          "fields": [
+            {
+              "name": "EVENT_RETENTION",
+              "type": "string"
+            },
+            {
+              "name": "PARAM_RETENTION",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "NEW_ATTR",
+      "doc": "Current attribute entries. NAME is data, so new attribute names do not change the Avro schema.",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "NewAttribute",
+          "fields": [
+            {
+              "name": "NAME",
+              "type": "string"
+            },
+            {
+              "name": "VALUE",
+              "type": "string",
+              "doc": "Source text retained without inferring numeric, boolean, date or sentinel semantics."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "OLD_ATTR",
+      "doc": "Historical attribute entries, including the source transaction sequence.",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "OldAttribute",
+          "fields": [
+            {
+              "name": "NAME",
+              "type": "string"
+            },
+            {
+              "name": "VALUE",
+              "type": "string",
+              "doc": "Source text retained without inferring numeric, boolean, date or sentinel semantics."
+            },
+            {
+              "name": "TRANS_SEQ",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "STANDARD_HEADER",
+      "doc": "Standard metadata records. Preserve separately from EVENT and EVENT_MASTER.",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "StandardHeader",
+          "fields": [
+            {
+              "name": "SERIAL_NUM",
+              "type": "string"
+            },
+            {
+              "name": "TRANS_SEQ",
+              "type": "string"
+            },
+            {
+              "name": "UNIT_TYPE",
+              "type": "string"
+            },
+            {
+              "name": "BIRTH_DATE",
+              "type": "string",
+              "doc": "Source date/time text. Timezone is not established by this sample."
+            },
+            {
+              "name": "EVENT_DATE",
+              "type": "string",
+              "doc": "Source date/time text. Timezone is not established by this sample."
+            },
+            {
+              "name": "EQUIP_ID",
+              "type": "string"
+            },
+            {
+              "name": "OPERATION",
+              "type": "string"
+            },
+            {
+              "name": "EVENT_STATUS",
+              "type": "string"
+            },
+            {
+              "name": "EMP_NUM",
+              "type": "string"
+            },
+            {
+              "name": "PART_NUM",
+              "type": "string"
+            },
+            {
+              "name": "BUILD_GROUP",
+              "type": "string"
+            },
+            {
+              "name": "RUN_TYPE",
+              "type": "string"
+            },
+            {
+              "name": "EFLAGS",
+              "type": "string"
+            },
+            {
+              "name": "UFLAGS",
+              "type": "string"
+            },
+            {
+              "name": "PRODUCT_INTERNAL_NAME",
+              "type": "string"
+            },
+            {
+              "name": "SUB_BUILD_GROUP",
+              "type": "string"
+            },
+            {
+              "name": "PARAM_RETENTION_WEEK",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
