@@ -34,16 +34,30 @@ import javax.management.ObjectName;
 import java.lang.management.ManagementFactory;
 
 /**
- * Processes results ZIPs and publishes selected inner archives to Kafka.
+ * Processes result ZIP files and publishes selected inner archives to Kafka.
  *
- * <p>A bounded worker pool locates each outer ZIP, extracts test-state
- * metadata, and publishes eligible inner ZIPs as Base64 payloads,
- * splitting large payloads into chunks. The task result reflects
- * acknowledgment of the output records or a processing issue record.</p>
+ * <p>Uses a bounded worker pool and task queue to process
+ * {@link ZipProcessingTask} instances concurrently. Each task locates an
+ * outer ZIP, extracts test-state metadata, and publishes eligible inner ZIPs
+ * as Base64-encoded payloads. Large payloads are split into chunks before
+ * being published.</p>
+ *
+ * <p>The bounded queue limits the amount of pending work and provides
+ * backpressure when processing cannot keep pace with task submission.
+ * Task results indicate successful acknowledgment of the output records
+ * or a processing issue.</p>
+ *
+ * <p>The service manages the lifecycle of its worker threads and implements
+ * {@link AutoCloseable} so processing resources can be shut down cleanly.</p>
+ *
+ * <p>{@literal @history} (2026-12-04) Publish single-message parametric ZIPs
+ * with {@code CHUNK_INDEX = 0} and {@code TOTAL_CHUNKS = 1} so consumers can
+ * use zero-based indexing for every payload.</p>
  *
  * @author Rolando Salangsang
  * @since 0.3.0
  */
+
 public class ZipProcessingService implements AutoCloseable {
     private static final Logger logger = LoggerProvider.getLogger(ZipProcessingService.class);
 
@@ -387,6 +401,8 @@ public class ZipProcessingService implements AutoCloseable {
 
             ObjectNode enrichedValueNode = task.getValueNode().deepCopy();
             enrichedValueNode.put("MESSAGE_ID", buildMessageId(task, parametricName));
+            enrichedValueNode.put("CHUNK_INDEX", 0);
+            enrichedValueNode.put("TOTAL_CHUNKS", 1);
             enrichedValueNode.put("DFA_PRODUCER_ID", producerID);
             enrichedValueNode.put("PARAMETRIC_BASE64_DATA", base64Encoded);
 

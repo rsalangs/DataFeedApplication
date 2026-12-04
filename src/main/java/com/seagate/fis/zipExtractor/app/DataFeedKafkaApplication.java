@@ -16,11 +16,17 @@ import java.util.Properties;
 import java.io.*;
 
 /**
- * Runs the Kafka data feed that turns source records into ZIP processing tasks.
+ * Runs the Kafka data feed that consumes source records and submits them
+ * for ZIP processing.
  *
- * <p>Loads configuration and initializes shared services before starting the consumer.
- * A JVM shutdown hook signals the consumer to stop, and a latch coordinates
- * shutdown with the main thread.</p>
+ * <p>Loads the application configuration and initializes the
+ * {@link ZipProcessingService} with the configured thread pool and queue
+ * capacity. A {@link KafkaConsumerWithBackoffPressure} consumes Kafka
+ * messages and applies backoff when processing pressure increases.</p>
+ *
+ * <p>A JVM shutdown hook signals the consumer to stop gracefully, while
+ * a latch coordinates shutdown with the main thread. Initialization and
+ * runtime failures are logged for troubleshooting.</p>* 
  *
  * @author Rolando Salangsang
  * @since 0.3.0

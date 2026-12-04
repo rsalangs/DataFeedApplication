@@ -25,13 +25,18 @@ import java.util.zip.GZIPOutputStream;
 /**
  * Batches parametric rows by serial number, UUID, and test name.
  *
- * <p>Flushes nonempty batches at the row limit or after a period of
- * inactivity. Supports CSV output with optional gzip compression
- * and ORC output.</p>
+ * <p>Rows belonging to the same grouping are buffered together and flushed
+ * when the configured row limit is reached or after a period of inactivity.
+ * This preserves the grouping of related parametric data while supporting
+ * efficient batch processing.</p>
+ *
+ * <p>Supports CSV output with optional gzip compression and Apache ORC
+ * output.</p>
  *
  * @author Rolando Salangsang
  * @since 0.3.0
  */
+
 public class ParametricDataBuffer {
     private static final Logger logger = LoggerProvider.getLogger(ParametricDataBuffer.class);
 
